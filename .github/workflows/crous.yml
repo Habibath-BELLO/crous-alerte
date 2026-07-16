@@ -1,0 +1,44 @@
+name: Surveillance CROUS
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer les dépendances
+        run: pip install -r requirements.txt
+
+      - name: Restaurer l'état précédent
+        uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: crous-state-${{ github.run_id }}
+          restore-keys: crous-state-
+
+      - name: Vérifier les logements
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          # Zone surveillée : Nancy + Villers-lès-Nancy + Vandœuvre-lès-Nancy
+          # Pour changer de zone : remplace par ta propre URL (avec bounds=...)
+          SEARCH_URL: "https://trouverunlogement.lescrous.fr/tools/47/search?bounds=6.08_48.72_6.29_48.48"
+        run: python main.py
+
+      - name: Sauvegarder l'état
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state.json
+          key: crous-state-${{ github.run_id }}
